@@ -289,7 +289,7 @@ const DICT = {
     'profile.truncated': '部分較早的賽季還沒存檔，暫時沒有列出（存檔會自動補齊）。',
     'profile.wiki': '在 Wikipedia 看更多 →',
     'profile.story': '故事',
-    'profile.noStory': '還沒有撰寫 {name} 的中文介紹。你可以在 <code>data/stories.json</code> 裡自己加上去！',
+    'profile.noStory': '{name} 的中文介紹還在準備中。',
     'profile.highlights': '生涯亮點',
     'profile.nickname': '「{nick}」',
     'profile.noRaces': '這個賽季還沒有正賽成績。',
@@ -391,7 +391,7 @@ const DICT = {
     'circuit.mapNote': '北方朝上。賽道外形來自 <a href="https://github.com/bacinger/f1-circuits" target="_blank" rel="noopener">bacinger/f1-circuits</a>（MIT 授權）；直線段與長度是依外形自動計算的，僅供參考。',
     'circuit.mapTimingNote': '彎道編號來自 <a href="https://multiviewer.app" target="_blank" rel="noopener">MultiViewer</a>（非官方），計時線與區段分界依 <a href="https://openf1.org" target="_blank" rel="noopener">OpenF1</a> {year} 年正賽最快圈的計時與位置推算，誤差約數十公尺。',
     'circuit.mapNoTiming': '這條賽道還沒有彎道編號與計時區段資料（要等這裡比過一場正賽後才有）。',
-    'circuit.noStory': '還沒有撰寫這條賽道的介紹。你可以在 <code>data/circuits.json</code> 裡加上去！',
+    'circuit.noStory': '這條賽道的介紹還在準備中。',
   },
 
   en: {
@@ -622,7 +622,7 @@ const DICT = {
     'profile.truncated': 'Some earlier seasons haven’t been archived yet and aren’t listed (the archive fills in automatically).',
     'profile.wiki': 'Read more on Wikipedia →',
     'profile.story': 'Story',
-    'profile.noStory': 'No English story for {name} yet. You can add one in <code>data/stories.en.json</code>!',
+    'profile.noStory': '{name}’s story is coming soon.',
     'profile.highlights': 'Career highlights',
     'profile.nickname': '“{nick}”',
     'profile.noRaces': 'No race results this season yet.',
@@ -723,7 +723,7 @@ const DICT = {
     'circuit.mapNote': 'North is up. Track outline from <a href="https://github.com/bacinger/f1-circuits" target="_blank" rel="noopener">bacinger/f1-circuits</a> (MIT licence); straights and their lengths are calculated automatically from the outline and are approximate.',
     'circuit.mapTimingNote': 'Corner numbers from <a href="https://multiviewer.app" target="_blank" rel="noopener">MultiViewer</a> (unofficial). The timing line and sector boundaries are worked out from the timing and car positions of the fastest race laps in {year} (via <a href="https://openf1.org" target="_blank" rel="noopener">OpenF1</a>), accurate to within a few tens of metres.',
     'circuit.mapNoTiming': 'No corner numbers or timing sectors for this circuit yet (they become available after a race has been held here).',
-    'circuit.noStory': 'No guide for this circuit yet. You can add one in <code>data/circuits.json</code>!',
+    'circuit.noStory': 'A guide to this circuit is coming soon.',
   },
 };
 

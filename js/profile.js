@@ -41,7 +41,7 @@ function statCard(label, value, note = '') {
 /** 故事區塊：內容來自 data/stories.json（中文）或 data/stories.en.json（英文） */
 function storyBlock(story, wikiUrl, name) {
   const wiki = wikiUrl ? `<a class="more" href="${esc(wikiUrl)}" target="_blank" rel="noopener">${t('profile.wiki')}</a>` : '';
-  if (!story) {
+  if (!story) { // 還沒寫的話，到 data/stories.json（英文是 stories.en.json）加上去就會出現
     return `<article class="card story"><h2>${t('profile.story')}</h2>
       <p class="muted">${t('profile.noStory', { name: esc(name) })}</p>${wiki}</article>`;
   }

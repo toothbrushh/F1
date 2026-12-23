@@ -81,6 +81,45 @@ export function avatar(wikiUrl, name, size = 'sm', shape = 'round') {
     aria-hidden="true"><span class="avatar-initials">${esc(initials(name))}</span></span>`;
 }
 
+/**
+ * 隊徽（SVG / PNG）多半是透明背景，形狀有寬有高：
+ *   - 完整縮放放進方框，不裁切
+ *   - 依圖案深淺選底色：深色圖案配淺底、白色圖案配深底，才看得清楚
+ *   - 太細長的隊徽在小圖示裡會變成一條線，保留縮寫就好
+ * 照片（JPG，例如老車隊的賽車）照舊裁切填滿。
+ */
+const isLogo = (src) => /\.(svg|png|webp|gif)(\.png)?(\?|$)/i.test(src);
+const MAX_RATIO_SMALL = 4;
+
+/** 不透明部分的平均亮度（0–255）；讀不到像素時回傳 null */
+function logoBrightness(img) {
+  try {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 32, height: 32 });
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, 32, 32);
+    const { data } = ctx.getImageData(0, 0, 32, 32);
+    let sum = 0;
+    let weight = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      sum += (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) * data[i + 3];
+      weight += data[i + 3];
+    }
+    return weight ? sum / weight : null;
+  } catch {
+    return null;
+  }
+}
+
+function showLogo(el, img) {
+  const ratio = img.naturalWidth / img.naturalHeight;
+  if (el.classList.contains('avatar-sm') && Math.max(ratio, 1 / ratio) > MAX_RATIO_SMALL) {
+    img.remove();
+    return;
+  }
+  el.classList.add('is-logo', 'has-photo');
+  if (logoBrightness(img) > 200) el.classList.add('logo-light');
+}
+
 /** 把畫面上所有還沒載入的照片佔位換成真正的照片 */
 export function hydratePhotos(root = document) {
   root.querySelectorAll('.avatar[data-wiki]:not([data-done])').forEach(async (el) => {
@@ -92,7 +131,18 @@ export function hydratePhotos(root = document) {
     img.loading = 'lazy';
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
-    img.onload = () => el.classList.add('has-photo');
+    if (el.classList.contains('avatar-square') && isLogo(src)) {
+      img.loading = 'eager';
+      img.crossOrigin = 'anonymous'; // 才能讀像素判斷深淺
+      img.onload = () => showLogo(el, img);
+      img.onerror = () => { // 對方不允許跨站讀取時，改用一般方式載入
+        if (!img.crossOrigin) return;
+        img.removeAttribute('crossorigin');
+        img.src = src;
+      };
+    } else {
+      img.onload = () => el.classList.add('has-photo');
+    }
     img.src = src;
     el.append(img);
   });

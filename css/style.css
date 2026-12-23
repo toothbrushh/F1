@@ -294,6 +294,9 @@ tr.champion td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
 .avatar-round { border-radius: 50%; }
 .avatar-square { border-radius: 8px; }
 .avatar-square img { object-position: center; }
+.avatar.is-logo { background: #f4f4f6; }
+.avatar.is-logo.logo-light { background: #26262f; }
+.avatar.is-logo img { object-fit: contain; padding: 8%; }
 .avatar-sm { width: 28px; height: 28px; font-size: .65rem; }
 .avatar-md { width: 56px; height: 56px; font-size: .95rem; }
 .avatar-lg { width: 132px; height: 132px; font-size: 2rem; border: 3px solid var(--c, var(--border)); margin-right: 0; }
