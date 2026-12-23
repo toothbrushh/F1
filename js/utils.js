@@ -180,9 +180,11 @@ export function circuitLink(circuit, season) {
 }
 
 export const driverName = (d) => `${d.givenName} ${d.familyName}`;
+/** 同上，但名字包一層 <span class="given">，手機版的窄表格可以用 CSS 只留姓氏 */
+export const driverNameHtml = (d) => `<span class="given">${esc(d.givenName)} </span>${esc(d.familyName)}`;
 
 export function driverLink(driver, season) {
-  return `<a class="name-link" href="${driverUrl(driver.driverId, season)}">${esc(driverName(driver))}</a>`;
+  return `<a class="name-link" href="${driverUrl(driver.driverId, season)}">${driverNameHtml(driver)}</a>`;
 }
 
 export function teamLink(constructor, season) {

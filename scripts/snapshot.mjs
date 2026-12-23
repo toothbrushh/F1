@@ -8,15 +8,19 @@
 // 本機執行：node scripts/snapshot.mjs [賽季]
 // ============================================================
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { configure, get, loadSeason, loadDriverProfile, loadTeamProfile, loadTyreStints } from '../js/api.js';
+import { isSeasonOver } from '../js/season.js';
+import { configure, get, loadSeason, resolveDefaultSeason, loadFinalLeaders, loadDriverProfile, loadTeamProfile, loadTyreStints } from '../js/api.js';
 
-const season = Number(process.argv[2]) || new Date().getFullYear();
 const responses = {};
 // 腳本一次要問很多次，放慢速度（一次一個、間隔 0.9 秒），避免一直被 API 限速
 configure({ maxConcurrent: 1, minGapMs: 900 });
 configure({ onResponse: (path, json) => { responses[path] = json; } });
 
+// 網頁首頁預設要顯示的賽季（例如明年賽程一公布，就換成明年）
+const season = Number(process.argv[2]) || (await resolveDefaultSeason()) || new Date().getFullYear();
 const data = await loadSeason(season);
+// 新賽季還沒開始時，首頁會放上一季的冠軍，一起存進快照
+if (!data.races.some((r) => r.completed)) await loadFinalLeaders(season - 1);
 
 const done = data.races.filter((r) => r.completed);
 const leader = data.driverStandings[0];
@@ -39,7 +43,9 @@ try {
   archived = JSON.parse(await readFile(new URL('../data/history/standings.json', import.meta.url), 'utf8')).drivers || {};
 } catch { /* 還沒有存檔 */ }
 const years = [];
-for (let y = 1950; y < season; y++) if (!archived[y]) years.push(y);
+// 這一季已經比完的話，冠軍也確定了
+const lastDecided = isSeasonOver(data) ? season : season - 1;
+for (let y = 1950; y <= lastDecided; y++) if (!archived[y]) years.push(y);
 console.log(`冠軍名單：${Object.keys(archived).length} 季已存檔，需要查詢 ${years.length} 季`);
 const failed = [];
 async function fetchChampion(y) {
@@ -67,7 +73,7 @@ for (const y of retry) {
 if (failed.length) console.log(`仍然失敗的年份：${failed.join(', ')}`);
 const nDrivers = Object.keys(champions.drivers).length;
 console.log(`冠軍名單：車手 ${nDrivers} 年、車隊 ${Object.keys(champions.constructors).length} 年；` +
-  `最近：${champions.drivers[season - 1]} / ${champions.constructors[season - 1]}`);
+  `最近：${champions.drivers[lastDecided]} / ${champions.constructors[lastDecided]}`);
 if (nDrivers > 0 || years.length === 0) {
   await writeFile(new URL('../data/champions.json', import.meta.url), JSON.stringify(champions));
   console.log('已寫入 data/champions.json');

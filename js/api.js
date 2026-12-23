@@ -223,12 +223,12 @@ export async function get(path, ttl = 10 * MIN) {
  * 分頁抓取：API 一次最多 100 筆，一整季的正賽成績約 480 筆，
  * 所以先抓第一頁看總數（MRData.total），再把剩下的頁數一起抓。
  */
-async function getAllPages(basePath, ttl) {
-  const first = await get(`${basePath}?limit=${PAGE_SIZE}&offset=0`, ttl);
+async function getAllPages(basePath, ttl, read = get) {
+  const first = await read(`${basePath}?limit=${PAGE_SIZE}&offset=0`, ttl);
   const total = Number(first.MRData.total);
   const rest = [];
   for (let offset = PAGE_SIZE; offset < total; offset += PAGE_SIZE) {
-    rest.push(get(`${basePath}?limit=${PAGE_SIZE}&offset=${offset}`, ttl));
+    rest.push(read(`${basePath}?limit=${PAGE_SIZE}&offset=${offset}`, ttl));
   }
   return [first, ...(await Promise.all(rest))];
 }
@@ -256,18 +256,49 @@ const SESSION_KEYS = ['FirstPractice', 'SecondPractice', 'ThirdPractice', 'Sprin
 // ============================================================
 export async function loadSeason(season) {
   resetSourceLog();
-  const ttl = ttlForSeason(season);
   // 過去的賽季：先試著讀存檔（沒有存檔就照常即時查詢）
   if (Number(season) < new Date().getFullYear()) await loadArchive(season);
+  const data = await buildSeason(season, get);
+  if (config.provisionalResults) await fillProvisionalResults(season, data.races);
+  return { ...data, meta: { ...sourceLog } };
+}
 
+/**
+ * 只用快照（data/snapshot.json）組出整個賽季，完全不問 API。
+ * 主頁一開啟就先畫這一份，最新資料抓到後再換上去，訪客不用對著轉圈圈等。
+ * @returns {Promise<object|null>} 快照不是這一季、或內容不完整時回傳 null
+ */
+export async function loadSeasonFromSnapshot(season) {
+  const snap = await loadSnapshot();
+  if (!snap || Number(snap.season) !== Number(season)) return null;
+  const read = async (path) => {
+    if (!snap.responses?.[path]) throw new Error(`快照沒有 ${path}`);
+    return snap.responses[path];
+  };
+  try {
+    const data = await buildSeason(season, read);
+    return { ...data, meta: { snapshotFirst: true, snapshotTime: snap.generatedAt } };
+  } catch {
+    return null;
+  }
+}
+
+/** 快照目前收錄的是哪一季（GitHub Actions 用 resolveDefaultSeason() 決定的） */
+export async function snapshotSeason() {
+  return Number((await loadSnapshot())?.season) || null;
+}
+
+/** 把 API 回應組合成畫面好用的形狀；read(path, ttl) 決定資料從哪裡來 */
+async function buildSeason(season, read) {
+  const ttl = ttlForSeason(season);
   // Promise.all：這幾個請求彼此獨立，可以同時進行（實際上會經過佇列排隊）
   const [schedule, driverSt, constructorSt, resultPages, qualiPages, sprintPages] = await Promise.all([
-    get(`/${season}/races/?limit=${PAGE_SIZE}`, ttl),
-    get(`/${season}/driverstandings/`, ttl).catch(() => null), // 還沒開賽的賽季可能沒有積分榜
-    get(`/${season}/constructorstandings/`, ttl).catch(() => null), // 1958 年以前沒有車隊積分
-    getAllPages(`/${season}/results/`, ttl),
-    getAllPages(`/${season}/qualifying/`, ttl).catch(() => []),
-    getAllPages(`/${season}/sprint/`, ttl).catch(() => []),
+    read(`/${season}/races/?limit=${PAGE_SIZE}`, ttl),
+    read(`/${season}/driverstandings/`, ttl).catch(() => null), // 還沒開賽的賽季可能沒有積分榜
+    read(`/${season}/constructorstandings/`, ttl).catch(() => null), // 1958 年以前沒有車隊積分
+    getAllPages(`/${season}/results/`, ttl, read),
+    getAllPages(`/${season}/qualifying/`, ttl, read).catch(() => []),
+    getAllPages(`/${season}/sprint/`, ttl, read).catch(() => []),
   ]);
 
   const results = mergeRacePages(resultPages, 'Results');
@@ -299,8 +330,6 @@ export async function loadSeason(season) {
     };
   });
 
-  if (config.provisionalResults) await fillProvisionalResults(season, races);
-
   const dList = driverSt?.MRData.StandingsTable.StandingsLists[0];
   const cList = constructorSt?.MRData.StandingsTable.StandingsLists[0];
 
@@ -310,7 +339,6 @@ export async function loadSeason(season) {
     driverStandings: dList?.DriverStandings || [],
     constructorStandings: cList?.ConstructorStandings || [],
     standingsRound: Number(dList?.round || 0),
-    meta: { ...sourceLog },
   };
 }
 
@@ -325,6 +353,57 @@ export async function scheduledRaceCount(season) {
   } catch {
     return 0;
   }
+}
+
+// ============================================================
+// 首頁預設要看哪一季？
+//
+//   ‧ 今年的賽程查得到       → 今年
+//   ‧ 今年比完、明年賽程公布了 → 明年（賽程一出現，新賽季就長出來，不用等開幕戰比完）
+//     唯一的例外：最後一站剛比完的 7 天內先留在今年，讓大家看得到收官戰和冠軍
+//   ‧ 跨年了但新賽季還沒賽程   → 留在上一季的最終結果
+//
+// 查詢失敗（不是「查到 0 站」）時回傳 null，讓呼叫的人維持原本的賽季，不要亂跳。
+// ============================================================
+async function scheduleOf(season) {
+  const json = await get(`/${season}/races/?limit=${PAGE_SIZE}`, HOUR);
+  return json.MRData.RaceTable.Races;
+}
+
+const FINALE_HOLD = 7 * DAY;
+
+export async function resolveDefaultSeason(now = new Date()) {
+  const year = now.getFullYear();
+  try {
+    const races = await scheduleOf(year);
+    if (!races.length) return year - 1;
+    const last = races[races.length - 1];
+    const lastStart = new Date(`${last.date}T${last.time || '12:00:00Z'}`).getTime();
+    if (now.getTime() < lastStart + FINALE_HOLD) return year;
+    return (await scheduleOf(year + 1)).length ? year + 1 : year;
+  } catch {
+    return null;
+  }
+}
+
+/** 某一季的最終冠軍（新賽季還沒開始時，總覽頁用來回顧上一季） */
+export async function loadFinalLeaders(season) {
+  const [d, c] = await Promise.all([
+    get(`/${season}/driverstandings/`, 6 * HOUR).catch(() => null),
+    get(`/${season}/constructorstandings/`, 6 * HOUR).catch(() => null),
+  ]);
+  return {
+    season,
+    driver: d?.MRData.StandingsTable.StandingsLists[0]?.DriverStandings[0] || null,
+    team: c?.MRData.StandingsTable.StandingsLists[0]?.ConstructorStandings[0] || null,
+  };
+}
+
+/** Podcast 單集清單（data/podcast.json，由 scripts/podcast.mjs 自動產生） */
+let podcastPromise = null;
+export function loadPodcast() {
+  if (!podcastPromise) podcastPromise = fetchJsonFile('data/podcast.json');
+  return podcastPromise;
 }
 
 // ============================================================
@@ -439,6 +518,7 @@ export async function loadDriverProfile(id, season) {
   const history = hist?.history || [];
   return {
     driver: info.MRData.DriverTable.Drivers[0],
+    champions: champions?.drivers || null,
     history,
     historyTruncated: hist?.truncated,
     firstSeason: hist?.seasons[0],
@@ -476,6 +556,7 @@ export async function loadTeamProfile(id, season) {
   const history = hist?.history || [];
   return {
     team: info.MRData.ConstructorTable.Constructors[0],
+    champions: champions?.constructors || null,
     history,
     historyTruncated: hist?.truncated,
     firstSeason: hist?.seasons[0],

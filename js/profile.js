@@ -24,8 +24,11 @@ document.querySelectorAll('[data-back]').forEach((a) => {
   a.textContent = t('profile.back', { season });
 });
 
-// 只有「已經結束」的賽季拿第一才算冠軍（今年的第一名只是暫時領先）
-const isChampion = (h) => h.position === '1' && h.season < new Date().getFullYear();
+// 只有「已經結束」的賽季拿第一才算冠軍（還在比的賽季，第一名只是暫時領先）。
+// 冠軍名單（champions）在最後一站比完後就會收錄那一季，不必等到跨年。
+const isChampion = (p, h) => (p.champions?.[h.season]
+  ? p.champions[h.season] === id
+  : h.position === '1' && h.season < new Date().getFullYear());
 
 function truncatedNote(p) {
   return p.historyTruncated ? `<p class="muted small">${t('profile.truncated')}</p>` : '';
@@ -112,10 +115,10 @@ async function renderDriver() {
       ${truncatedNote(p)}
       <div class="table-wrap"><table class="data">
         <thead><tr><th>${t('profile.season')}</th><th>${t('profile.team')}</th><th class="num">${t('profile.finalPos')}</th><th class="num">${t('table.wins')}</th><th class="num">${t('table.points')}</th></tr></thead>
-        <tbody>${[...p.history].reverse().map((h) => `<tr class="${isChampion(h) ? 'champion' : ''}">
+        <tbody>${[...p.history].reverse().map((h) => `<tr class="${isChampion(p, h) ? 'champion' : ''}">
           <td><a class="name-link" href="./?season=${h.season}#drivers">${h.season}</a></td>
           <td>${(h.Constructors || []).map((c) => teamLink(c, h.season)).join(t('table.listSep'))}</td>
-          <td class="num pos">${isChampion(h) ? '🏆 ' : ''}${esc(h.positionText || h.position || '—')}</td>
+          <td class="num pos">${isChampion(p, h) ? '🏆 ' : ''}${esc(h.positionText || h.position || '—')}</td>
           <td class="num">${esc(h.wins)}</td>
           <td class="num"><b>${esc(h.points)}</b></td>
         </tr>`).join('')}</tbody>
@@ -173,9 +176,9 @@ async function renderTeam() {
       ${truncatedNote(p)}
       ${p.history.length ? `<div class="table-wrap"><table class="data">
         <thead><tr><th>${t('profile.season')}</th><th class="num">${t('profile.finalPos')}</th><th class="num">${t('table.wins')}</th><th class="num">${t('table.points')}</th></tr></thead>
-        <tbody>${[...p.history].reverse().map((h) => `<tr class="${isChampion(h) ? 'champion' : ''}">
+        <tbody>${[...p.history].reverse().map((h) => `<tr class="${isChampion(p, h) ? 'champion' : ''}">
           <td><a class="name-link" href="./?season=${h.season}#teams">${h.season}</a></td>
-          <td class="num pos">${isChampion(h) ? '🏆 ' : ''}${esc(h.positionText || h.position || '—')}</td>
+          <td class="num pos">${isChampion(p, h) ? '🏆 ' : ''}${esc(h.positionText || h.position || '—')}</td>
           <td class="num">${esc(h.wins)}</td>
           <td class="num"><b>${esc(h.points)}</b></td>
         </tr>`).join('')}</tbody></table></div>` : `<p class="muted">${t('profile.noTeamHistory')}</p>`}
