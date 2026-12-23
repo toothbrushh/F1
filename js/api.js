@@ -360,7 +360,7 @@ export async function scheduledRaceCount(season) {
 //
 //   ‧ 今年的賽程查得到       → 今年
 //   ‧ 今年比完、明年賽程公布了 → 明年（賽程一出現，新賽季就長出來，不用等開幕戰比完）
-//     唯一的例外：最後一站剛比完的 7 天內先留在今年，讓大家看得到收官戰和冠軍
+//     唯一的例外：最後一站比完後的 30 天內先留在剛結束的賽季（跨年也一樣），讓大家看得到收官戰和冠軍
 //   ‧ 跨年了但新賽季還沒賽程   → 留在上一季的最終結果
 //
 // 查詢失敗（不是「查到 0 站」）時回傳 null，讓呼叫的人維持原本的賽季，不要亂跳。
@@ -370,16 +370,22 @@ async function scheduleOf(season) {
   return json.MRData.RaceTable.Races;
 }
 
-const FINALE_HOLD = 7 * DAY;
+const FINALE_HOLD = 30 * DAY;
+
+/** 這一季的最後一站開賽後，是否還在保留期內（或根本還沒比完） */
+function stillShowing(races, now) {
+  const last = races[races.length - 1];
+  return Boolean(last) && now.getTime() < new Date(`${last.date}T${last.time || '12:00:00Z'}`).getTime() + FINALE_HOLD;
+}
 
 export async function resolveDefaultSeason(now = new Date()) {
   const year = now.getFullYear();
   try {
     const races = await scheduleOf(year);
     if (!races.length) return year - 1;
-    const last = races[races.length - 1];
-    const lastStart = new Date(`${last.date}T${last.time || '12:00:00Z'}`).getTime();
-    if (now.getTime() < lastStart + FINALE_HOLD) return year;
+    // 收官戰通常在 12 月，保留期會跨到 1 月，所以 1 月要先看上一季的保留期過了沒
+    if (now.getMonth() === 0 && stillShowing(await scheduleOf(year - 1), now)) return year - 1;
+    if (stillShowing(races, now)) return year;
     return (await scheduleOf(year + 1)).length ? year + 1 : year;
   } catch {
     return null;
