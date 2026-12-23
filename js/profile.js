@@ -3,7 +3,7 @@
 // 頁面用 <body data-kind="driver|team"> 告訴這支程式要畫哪一種
 // 網址參數 ?id=hamilton&season=2026 決定要顯示誰
 // ============================================================
-import { loadDriverProfile, loadTeamProfile, loadStories } from './api.js';
+import { loadDriverProfile, loadTeamProfile, loadLocalProfile, loadStories } from './api.js';
 import { avatar, hydratePhotos } from './photos.js';
 import {
   esc, nationalityFlag, countryFlag, teamColor, teamLink, driverLink, driverName, formatFullDate,
@@ -72,8 +72,7 @@ function seasonStrip(races, pickRows) {
   <p class="muted small">${t('profile.stripLegend')}</p>`;
 }
 
-async function renderDriver() {
-  const [p, stories] = await Promise.all([loadDriverProfile(id, season), loadStories(lang)]);
+function renderDriver(p, stories) {
   const d = p.driver;
   const story = stories.drivers?.[stories.aliases?.[id] || id];
   const lastTeam = p.seasonRaces.at(-1)?.Results[0]?.Constructor || p.history.at(-1)?.Constructors?.at(-1);
@@ -100,7 +99,7 @@ async function renderDriver() {
       ${statCard(t('profile.podiums'), p.stats.podiums)}
       ${statCard(t('profile.poles'), p.stats.poles, t('profile.polesNote'))}
       ${statCard(t('profile.starts'), p.stats.starts)}
-      ${statCard(t('profile.seasons'), p.stats.seasons, t('profile.seasonsNote'))}
+      ${statCard(t('profile.seasons'), p.stats.seasons)}
     </section>
 
     ${storyBlock(story, d.url, driverName(d))}
@@ -126,8 +125,7 @@ async function renderDriver() {
     </article>`;
 }
 
-async function renderTeam() {
-  const [p, stories] = await Promise.all([loadTeamProfile(id, season), loadStories(lang)]);
+function renderTeam(p, stories) {
   const team = p.team;
   const story = stories.teams?.[stories.aliases?.[id] || id];
   const color = teamColor(team.constructorId);
@@ -185,7 +183,38 @@ async function renderTeam() {
     </article>`;
 }
 
-(kind === 'driver' ? renderDriver() : renderTeam()).then(() => hydratePhotos($root)).catch((err) => {
+/**
+ * 先用本站的檔案畫出來（很快、不受 API 流量限制影響）；
+ * 剛比完一站、檔案還沒跟上時，才在背景向 API 要最新的，拿到再換上。
+ */
+async function main() {
+  const isDriver = kind === 'driver';
+  const render = isDriver ? renderDriver : renderTeam;
+  const [local, stories] = await Promise.all([
+    loadLocalProfile(isDriver ? 'drivers' : 'constructors', id, season).catch(() => null), loadStories(lang),
+  ]);
+  if (local) {
+    render(local, stories);
+    hydratePhotos($root);
+    if (local.fresh) return;
+  }
+  try {
+    const live = await (isDriver ? loadDriverProfile : loadTeamProfile)(id, season);
+    if (local) { // API 的參賽季數含只跑練習賽的年份，跟本站「有出賽才算」不同，統一用本站的
+      live.stats.seasons = Math.max(local.stats.seasons, new Set([...local.history, ...live.history].map((h) => h.season)).size);
+      live.firstSeason = local.firstSeason;
+      // API 的 qualifying/1 會把「某一節最快、但最後不是第一」的場次也算進去，數字偏多，所以用本站算的
+      live.stats.poles = local.stats.poles;
+    }
+    render(live, stories);
+    hydratePhotos($root);
+  } catch (err) {
+    if (!local) throw err;
+    console.warn('最新資料載入失敗，保留本站的資料', err);
+  }
+}
+
+main().catch((err) => {
   console.error(err);
   $root.innerHTML = `<div class="card empty"><p>${t('profile.failed', { msg: esc(err.message) })}</p>
     <p class="muted small">${t('profile.failedHint')}</p>

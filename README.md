@@ -63,6 +63,7 @@ F1/
 │   ├── chart.js          積分走勢圖（手寫 SVG）
 │   ├── photos.js         車手 / 車隊照片（從 Wikipedia 取得）
 │   ├── tyres.js          輪胎策略圖（資料來自 OpenF1）
+│   ├── career.js         生涯統計的計算
 │   ├── profile.js        車手 / 車隊介紹頁
 │   ├── trackmap.js       賽道平面圖（SVG）
 │   └── circuit.js        賽道介紹頁
@@ -80,6 +81,7 @@ F1/
 ├── img/og.png            分享到 LINE、社群時的預覽圖
 ├── scripts/podcast.mjs   由 GitHub Actions 執行，更新 podcast 單集清單
 ├── scripts/check-season.mjs 用歷史賽季檢查 season.js 的計算（node scripts/check-season.mjs）
+├── scripts/profiles.mjs  由 GitHub Actions 執行，從歷年存檔算出車手 / 車隊生涯統計（data/profiles.json）
 ├── scripts/snapshot.mjs  由 GitHub Actions 執行，產生資料快照與歷屆冠軍名單
 └── .github/workflows/pages.yml   自動部署設定
 ```

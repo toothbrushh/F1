@@ -283,6 +283,16 @@ export async function loadSeasonFromSnapshot(season) {
   }
 }
 
+/** 只用存檔（data/history/{年份}.json）組出某個過去的賽季；沒有存檔時回傳 null */
+export async function loadSeasonFromArchive(season) {
+  if (!(await loadArchive(season))) return null;
+  const read = async (path) => {
+    if (!archive.has(path)) throw new Error(`存檔沒有 ${path}`);
+    return archive.get(path);
+  };
+  return buildSeason(season, read).catch(() => null);
+}
+
 /** 快照目前收錄的是哪一季（GitHub Actions 用 resolveDefaultSeason() 決定的） */
 export async function snapshotSeason() {
   return Number((await loadSnapshot())?.season) || null;
@@ -502,6 +512,68 @@ function countTitles(champions, kind, id, history) {
   // 沒有冠軍名單時，退而用抓到的歷年成績計算（可能不完整）
   const currentYear = new Date().getFullYear();
   return history.filter((h) => h.position === '1' && h.season < currentYear).length;
+}
+
+/**
+ * 只用本站自己的檔案組出介紹頁，一個 API 請求都不用：
+ *   生涯統計 ← data/profiles.json（scripts/profiles.mjs 從歷年成績算好的）
+ *   歷年成績 ← data/history/standings.json + 快照裡的本季積分
+ *   本季每站 ← 快照（本季）或存檔（過去的賽季）
+ * 回傳值多一個 fresh：true 表示這份就是最新的，不必再向 API 確認。
+ * 缺任何一塊就回傳 null，改用下面的即時查詢。
+ */
+export async function loadLocalProfile(kind, id, season) {
+  const [index, standings, snap, champions] = await Promise.all([
+    fetchJsonFile('data/profiles.json'), loadStandingsIndex(), loadSnapshot(), loadChampions(),
+  ]);
+  const career = index?.[kind]?.[id];
+  if (!career || !standings || !snap) return null;
+  const current = await loadSeasonFromSnapshot(snap.season);
+  const shown = Number(season) === Number(snap.season) ? current : await loadSeasonFromArchive(season);
+  if (!current || !shown) return null;
+
+  const history = Object.entries(standings[kind] || {})
+    .filter(([y]) => Number(y) !== current.season)
+    .map(([y, rows]) => ({ season: Number(y), row: rows.find((r) => rowId(kind, r) === id) }))
+    .concat({
+      season: current.season,
+      row: (kind === 'drivers' ? current.driverStandings : current.constructorStandings).find((r) => rowId(kind, r) === id),
+    })
+    .filter((x) => x.row)
+    .map((x) => ({ season: x.season, ...x.row }))
+    .sort((a, b) => a.season - b.season);
+
+  // 換成跟 API 一樣的欄位名稱，畫面那邊就不用管資料從哪裡來
+  const seasonRaces = shown.races.map((r) => ({
+    round: String(r.round),
+    raceName: r.name,
+    Circuit: r.circuit,
+    Results: r.results.filter((x) => rowId(kind, x) === id),
+  })).filter((r) => r.Results.length);
+
+  const now = Date.now();
+  const raceMissing = current.races.some((r) => !r.completed && new Date(`${r.date}T${r.time || '12:00:00Z'}`) < now);
+  return {
+    [kind === 'drivers' ? 'driver' : 'team']: career.info,
+    champions: champions?.[kind] || null,
+    history,
+    historyTruncated: false,
+    firstSeason: career.seasons[0],
+    stats: {
+      titles: countTitles(champions, kind, id, history),
+      seasons: career.seasons.length,
+      starts: career.starts,
+      races: career.races,
+      wins: career.wins,
+      podiums: career.podiums,
+      poles: career.seasons.at(-1) < 1994 ? null : career.poles, // 排位資料從 1994 年才有，之前的車手顯示「—」
+    },
+    drivers: [...new Map(seasonRaces.flatMap((r) => r.Results).map((r) => [r.Driver.driverId, r.Driver])).values()],
+    seasonRaces,
+    // 比完的比賽都收錄了、而且快照是兩天內的
+    fresh: index.complete && Number(index.through) >= current.season && !raceMissing
+      && now - new Date(snap.generatedAt).getTime() < 2 * DAY,
+  };
 }
 
 export async function loadDriverProfile(id, season) {
