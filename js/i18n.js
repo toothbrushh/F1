@@ -45,7 +45,7 @@ export function setLang(next) {
   else location.href = url.toString();
 }
 
-const PODCAST_LINKS = `<a href="https://podcasts.apple.com/us/podcast/%E5%BD%8E%E9%81%93%E4%B9%8B%E9%96%93/id6825404943" target="_blank" rel="noopener">Apple Podcasts</a>、<a href="https://open.spotify.com/show/2sVMmZ9W8rghznfjqnh54J" target="_blank" rel="noopener">Spotify</a>、<a href="https://www.instagram.com/betweenthecorners_official/" target="_blank" rel="noopener">Instagram</a>`;
+const PODCAST_LINKS = `<a href="https://podcasts.apple.com/us/podcast/%E5%BD%8E%E9%81%93%E4%B9%8B%E9%96%93/id6825404943" target="_blank" rel="noopener">Apple Podcasts</a>、<a href="https://open.spotify.com/show/2sVMmZ9W8rghznfjqnh54J" target="_blank" rel="noopener">Spotify</a>、<a href="https://www.instagram.com/betweenthcorners_official/" target="_blank" rel="noopener">Instagram</a>`;
 const JOLPICA = '<a href="https://github.com/jolpica/jolpica-f1" target="_blank" rel="noopener">Jolpica F1 API</a>';
 const OPENF1 = '<a href="https://openf1.org" target="_blank" rel="noopener">OpenF1</a>';
 
