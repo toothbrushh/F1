@@ -45,7 +45,7 @@ export function setLang(next) {
   else location.href = url.toString();
 }
 
-const PODCAST_LINKS = `<a href="https://podcasts.apple.com/us/podcast/%E5%BD%8E%E9%81%93%E4%B9%8B%E9%96%93/id6825404943" target="_blank" rel="noopener">Apple Podcasts</a>、<a href="https://open.spotify.com/show/0EjmlKCBFgUCu76mfZAycP" target="_blank" rel="noopener">Spotify</a>`;
+const PODCAST_LINKS = `<a href="https://podcasts.apple.com/us/podcast/%E5%BD%8E%E9%81%93%E4%B9%8B%E9%96%93/id6825404943" target="_blank" rel="noopener">Apple Podcasts</a>、<a href="https://open.spotify.com/show/0EjmlKCBFgUCu76mfZAycP" target="_blank" rel="noopener">Spotify</a>、<a href="https://www.instagram.com/betweenthecorners_official/" target="_blank" rel="noopener">Instagram</a>`;
 const JOLPICA = '<a href="https://github.com/jolpica/jolpica-f1" target="_blank" rel="noopener">Jolpica F1 API</a>';
 const OPENF1 = '<a href="https://openf1.org" target="_blank" rel="noopener">OpenF1</a>';
 
@@ -476,8 +476,8 @@ const DICT = {
 
     'podcast.title': 'Listen to our podcast “彎道之間”',
     'podcast.desc': 'A two-host F1 chat show released after every Grand Prix: results, controversies and predictions. (In Mandarin.)',
-    'footer.main': `Data: ${JOLPICA}; tyre data from ${OPENF1}. All times are shown in your device’s time zone (<span id="tz"></span>). Photos: Wikipedia / Wikimedia Commons (under each image’s licence). This is a fan project and is not affiliated with Formula 1. 🎧 Our F1 podcast “彎道之間”: ${PODCAST_LINKS.replace('、', ', ')}.`,
-    'footer.profile': `Data: ${JOLPICA}. Stories written by this site. Photos: Wikipedia / Wikimedia Commons (under each image’s licence). 🎧 Our F1 podcast “彎道之間”: ${PODCAST_LINKS.replace('、', ', ')}.`,
+    'footer.main': `Data: ${JOLPICA}; tyre data from ${OPENF1}. All times are shown in your device’s time zone (<span id="tz"></span>). Photos: Wikipedia / Wikimedia Commons (under each image’s licence). This is a fan project and is not affiliated with Formula 1. 🎧 Our F1 podcast “彎道之間”: ${PODCAST_LINKS.replaceAll('、', ', ')}.`,
+    'footer.profile': `Data: ${JOLPICA}. Stories written by this site. Photos: Wikipedia / Wikimedia Commons (under each image’s licence). 🎧 Our F1 podcast “彎道之間”: ${PODCAST_LINKS.replaceAll('、', ', ')}.`,
 
     'summary.driverLeader': 'Drivers’ leader',
     'summary.teamLeader': 'Constructors’ leader',
